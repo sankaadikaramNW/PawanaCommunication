@@ -1,0 +1,22 @@
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Block hidden files (except .well-known)
+  RewriteRule "(^|/)\.(?!well-known)" - [F,L]
+
+  # Friendly SEO Routes
+  RewriteRule ^products/?$ products.php [L,QSA]
+  RewriteRule ^product/([a-z0-9-]+)/?$ product-details.php?slug=$1 [L,QSA]
+  RewriteRule ^categories/?$ categories.php [L,QSA]
+  RewriteRule ^about/?$ about.php [L,QSA]
+  RewriteRule ^contact/?$ contact.php [L,QSA]
+  RewriteRule ^privacy-policy/?$ privacy-policy.php [L,QSA]
+  RewriteRule ^terms-and-conditions/?$ terms.php [L,QSA]
+  RewriteRule ^sitemap\.xml$ sitemap.php [L,QSA]
+
+  # Admin entry
+  RewriteRule ^admin/?$ admin/index.php [L,QSA]
+</IfModule>
+
+ErrorDocument 404 /404.php

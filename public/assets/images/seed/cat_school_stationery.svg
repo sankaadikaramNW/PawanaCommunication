@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="School Stationery">
+  <defs>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7ED"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" rx="20" fill="url(#g1)"/>
+  <circle cx="540" cy="75" r="85" fill="#F97316" opacity="0.08"/>
+  <circle cx="95" cy="355" r="65" fill="#F97316" opacity="0.07"/>
+  <rect x="210" y="90" width="220" height="240" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+  <rect x="245" y="120" width="24" height="170" rx="6" fill="#F97316"/>
+  <rect x="285" y="105" width="24" height="185" rx="6" fill="#F97316"/>
+  <rect x="325" y="130" width="24" height="160" rx="6" fill="#25D366"/>
+  <rect x="365" y="115" width="28" height="175" rx="4" fill="#0F172A"/>
+  <text x="320" y="392" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" fill="#475569">Student Writing &amp; Study Kits</text>
+</svg>

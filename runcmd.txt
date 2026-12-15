@@ -1,0 +1,1 @@
+Cxamppphpphp.exe -S localhost8000 -t fMy projectsPawanaCommunicationpublic

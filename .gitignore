@@ -1,0 +1,20 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & Storage
+storage/logs/*.log
+!storage/logs/.gitkeep
+
+# User Uploads
+public/assets/uploads/*
+!public/assets/uploads/.htaccess
+!public/assets/uploads/.gitkeep
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+vendor/

@@ -1,0 +1,12 @@
+Options -Indexes
+
+# Protect internal directories if project root is ever placed inside webroot
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(app|config|database|storage)/ - [F,L]
+  RewriteRule ^\.env - [F,L]
+
+  # Forward root requests into public/ when DocumentRoot is project root
+  RewriteCond %{REQUEST_URI} !/public/
+  RewriteRule ^(.*)$ public/$1 [L,QSA]
+</IfModule>

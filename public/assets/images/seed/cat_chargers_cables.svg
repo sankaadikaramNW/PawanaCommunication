@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Chargers &amp; Cables">
+  <defs>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFF5FF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0755F5"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" rx="20" fill="url(#g1)"/>
+  <circle cx="540" cy="75" r="85" fill="#0755F5" opacity="0.08"/>
+  <circle cx="95" cy="355" r="65" fill="#0755F5" opacity="0.07"/>
+  <rect x="250" y="110" width="140" height="150" rx="24" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="4"/>
+  <rect x="284" y="68" width="18" height="42" rx="4" fill="#64748B"/>
+  <rect x="338" y="68" width="18" height="42" rx="4" fill="#64748B"/>
+  <rect x="290" y="260" width="60" height="24" rx="6" fill="#0755F5"/>
+  <path d="M320 284 C320 340, 410 340, 410 295" fill="none" stroke="#0755F5" stroke-width="10" stroke-linecap="round"/>
+  <path d="M326 155 L306 188 L324 188 L314 218 L340 182 L322 182 Z" fill="#0755F5"/>
+  <text x="320" y="392" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" fill="#475569">Fast PD Charging Gear</text>
+</svg>

@@ -58,23 +58,23 @@ $searchCatVal = $_GET['category'] ?? ($_GET['group'] ?? 'all');
   <!-- 2. PREMIUM STICKY NAVIGATION HEADER -->
   <header id="site-header" class="sticky top-0 z-40 bg-surface/90 backdrop-blur-md border-b border-border/80 transition-all duration-300">
     <div class="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="h-[72px] flex items-center justify-between gap-4">
+      <div class="h-[76px] sm:h-[80px] flex items-center justify-between gap-4">
 
         <!-- Left: Pawana Communication Brand Logo -->
-        <a href="<?= e(url()) ?>" class="brand-logo-link flex items-center gap-2.5 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm">
+        <a href="<?= e(url()) ?>" class="brand-logo-link flex items-center gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm">
           <?php if ($logoPath !== ''): ?>
-            <img src="<?= e(asset_url($logoPath)) ?>" alt="<?= e($businessFull) ?>" class="w-10 h-10 rounded-md object-contain bg-surface border border-border p-1 transition-transform duration-state-change group-hover:scale-105">
+            <img src="<?= e(asset_url($logoPath)) ?>" alt="<?= e($businessFull) ?>" class="h-12 sm:h-14 w-auto max-w-[160px] object-contain transition-transform duration-state-change group-hover:scale-105">
           <?php else: ?>
-            <div class="brand-icon-box w-10 h-10 rounded-md bg-primary flex items-center justify-center text-on-primary shadow-sm group-hover:bg-primary-hover transition-all duration-state-change group-hover:scale-105">
-              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <div class="brand-icon-box w-11 h-11 sm:w-12 sm:h-12 rounded-md bg-primary flex items-center justify-center text-on-primary shadow-sm group-hover:bg-primary-hover transition-all duration-state-change group-hover:scale-105">
+              <svg class="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M7 19V5H13.5C16.2614 5 18.5 7.23858 18.5 10C18.5 12.7614 16.2614 15 13.5 15H10.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
                 <path d="M14.5 9.5C15.3284 9.5 16 10.1716 16 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
               </svg>
             </div>
           <?php endif; ?>
           <div class="flex flex-col leading-none">
-            <span class="font-headline text-title-lg text-primary tracking-tight font-bold"><?= e($businessMain) ?></span>
-            <span class="font-label text-[11px] text-deep-navy tracking-wider font-semibold"><?= e($businessSub) ?></span>
+            <span class="font-headline text-[18px] sm:text-[20px] text-primary tracking-tight font-bold"><?= e($businessMain) ?></span>
+            <span class="font-label text-[10px] sm:text-[11px] text-deep-navy tracking-[0.14em] font-semibold mt-0.5"><?= e($businessSub) ?></span>
           </div>
         </a>
 

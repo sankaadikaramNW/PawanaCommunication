@@ -8,7 +8,7 @@ declare(strict_types=1);
 $introEnabled = ($settings['intro_animation_enabled'] ?? '1') === '1';
 if (!empty($showBrandIntro) && $introEnabled):
     $businessFull = $settings['business_full_name'] ?? 'Pawana Communication';
-    $introLogoSrc = asset_url('assets/images/pawana-3d-logo.jpg');
+    $introLogoSrc = asset_url('assets/images/pawana-3d-logo.png');
 ?>
 <div id="pawana-intro-overlay"
      data-logo-src="<?= e($introLogoSrc) ?>"
@@ -27,20 +27,23 @@ if (!empty($showBrandIntro) && $introEnabled):
     <!-- Subtle expanding holographic ring pulse -->
     <div id="intro-energy-ring" class="absolute w-[52%] aspect-square rounded-full border border-sky-400/50 shadow-[0_0_40px_rgba(7,85,245,0.45)] opacity-0 scale-75"></div>
 
-    <!-- Exact Original 3D Logo (soft-masked into studio background, revealed via scanning beam) -->
-    <div id="intro-logo-mask" class="relative w-full h-full flex items-center justify-center intro-logo-radial-mask overflow-hidden">
+    <!-- Exact Original 3D Logo (transparent PNG cutout, zero rectangular border) -->
+    <div id="intro-logo-mask" class="relative w-full h-full flex items-center justify-center">
       <img id="intro-logo-img"
            src="<?= e($introLogoSrc) ?>"
            alt="<?= e($businessFull) ?>"
-           class="w-full h-full object-contain opacity-0 will-change-transform select-none"
+           class="w-full h-full object-contain opacity-0 will-change-transform select-none drop-shadow-[0_12px_32px_rgba(7,85,245,0.28)]"
            draggable="false">
 
-      <!-- Metallic specular sheen sweep -->
-      <div id="intro-logo-sheen" class="absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent -skew-x-12 pointer-events-none opacity-0"></div>
+      <!-- Metallic specular sheen clipped strictly to logo alpha silhouette -->
+      <div class="absolute inset-0 overflow-hidden pointer-events-none"
+           style="-webkit-mask-image: url('<?= e($introLogoSrc) ?>'); -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; mask-image: url('<?= e($introLogoSrc) ?>'); mask-size: contain; mask-position: center; mask-repeat: no-repeat;">
+        <div id="intro-logo-sheen" class="absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent -skew-x-12 opacity-0"></div>
+      </div>
     </div>
 
     <!-- Digital Energy Scanning Beam -->
-    <div id="intro-scan-beam" class="absolute left-[14%] right-[14%] h-[3px] rounded-full opacity-0 pointer-events-none intro-scan-line"></div>
+    <div id="intro-scan-beam" class="absolute left-[18%] right-[18%] h-[3px] rounded-full opacity-0 pointer-events-none intro-scan-line"></div>
   </div>
 
   <!-- Minimalist Bottom Bar: Subtle Progress + Skip Intro -->

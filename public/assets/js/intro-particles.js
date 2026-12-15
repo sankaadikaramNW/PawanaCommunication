@@ -15,30 +15,20 @@
 
     ctx.drawImage(img, 0, 0, sampleW, sampleH);
     const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
-
-    // Collect candidate pixels belonging to the 3D logo (excluding #0b141d dark studio backdrop)
     const candidates = [];
-    const cx = sampleW * 0.5;
-    const cy = sampleH * 0.5;
-    const rx = sampleW * 0.34;
-    const ry = sampleH * 0.48;
 
     for (let y = 0; y < sampleH; y++) {
       for (let x = 0; x < sampleW; x++) {
-        // Soft elliptical bounds covering globe + rings + PAWANA COMMUNICATION text
-        const ex = (x - cx) / rx;
-        const ey = (y - cy) / ry;
-        if (ex * ex + ey * ey > 1.05) continue;
-
         const idx = (y * sampleW + x) * 4;
         const r = data[idx];
         const g = data[idx + 1];
         const b = data[idx + 2];
+        const a = data[idx + 3];
 
-        // Background corner is ~rgb(11, 20, 29); separate logo highlights/metallics/text cleanly
+        // Use PNG alpha channel directly when available; otherwise exclude studio backdrop
+        if (a < 45) continue;
         const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        const deltaBg = Math.abs(r - 11) + Math.abs(g - 20) + Math.abs(b - 29);
-        if (lum < 26 && deltaBg < 34) continue;
+        if (a === 255 && lum < 26 && Math.abs(r - 11) + Math.abs(g - 20) + Math.abs(b - 29) < 34) continue;
 
         candidates.push({
           nx: x / sampleW - 0.5,       // [-0.5, 0.5]

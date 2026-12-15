@@ -18,6 +18,7 @@ $waDefaultMsg = $settings['whatsapp_default_message'] ?? 'Hello Pawana Communica
 $waHref = wa_link($waNumber, $waDefaultMsg);
 $email = $settings['email'] ?? '';
 $openShort = $settings['opening_hours_short'] ?? '';
+$logoPath = $settings['logo_path'] ?? '';
 $isHome = (($activeNav ?? '') === 'home');
 ?>
   <!-- 12. DARK NAVY FOOTER -->
@@ -26,15 +27,19 @@ $isHome = (($activeNav ?? '') === 'home');
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-xl">
         <!-- Column 01: Business Information -->
         <div class="flex flex-col gap-4">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-on-primary">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M7 19V5H13.5C16.2614 5 18.5 7.23858 18.5 10C18.5 12.7614 16.2614 15 13.5 15H10.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-            </div>
+          <div class="flex items-center gap-3">
+            <?php if ($logoPath !== ''): ?>
+              <img src="<?= e(asset_url($logoPath)) ?>" alt="<?= e($businessFull) ?>" class="w-12 h-12 rounded-lg bg-white/95 p-1 object-contain shrink-0 shadow-sm">
+            <?php else: ?>
+              <div class="w-10 h-10 rounded-md bg-primary flex items-center justify-center text-on-primary shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M7 19V5H13.5C16.2614 5 18.5 7.23858 18.5 10C18.5 12.7614 16.2614 15 13.5 15H10.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </div>
+            <?php endif; ?>
             <div class="flex flex-col leading-none">
               <span class="font-headline text-title-md text-on-primary font-bold"><?= e($businessMain) ?></span>
-              <span class="font-label text-label-sm text-on-deep-navy/75 tracking-wider"><?= e($businessSub) ?></span>
+              <span class="font-label text-label-sm text-on-deep-navy/75 tracking-wider mt-0.5"><?= e($businessSub) ?></span>
             </div>
           </div>
           <p class="font-body text-body-sm text-on-deep-navy/75 leading-relaxed">

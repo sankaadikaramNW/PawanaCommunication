@@ -23,11 +23,6 @@ dialog::backdrop { background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blu
   perspective: 1100px;
 }
 
-.intro-logo-radial-mask {
-  -webkit-mask-image: radial-gradient(ellipse 68% 76% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.65) 72%, transparent 94%);
-  mask-image: radial-gradient(ellipse 68% 76% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.65) 72%, transparent 94%);
-}
-
 .intro-scan-line {
   background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.45) 18%, rgba(255, 255, 255, 0.95) 50%, rgba(7, 85, 245, 0.75) 82%, transparent 100%);
   box-shadow: 0 0 18px 4px rgba(56, 189, 248, 0.65), 0 0 42px 8px rgba(7, 85, 245, 0.45);

@@ -109,7 +109,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 2. Hero Split-Layout Showcase: GSAP 3 Entrance, Ambient Motion & Swiper
+   * 2. Widescreen Hero Slider: GSAP 3 Entrance, Ken Burns & Swiper Crossfade
    * ------------------------------------------------------------------------ */
   function playHeroSlideEntrance(slideEl) {
     if (!slideEl || !window.gsap || prefersReduced) return;
@@ -120,116 +120,28 @@
     const highlightBars = slideEl.querySelectorAll('.hero-highlight-bar');
     const desc = slideEl.querySelector('.hero-desc');
     const ctas = slideEl.querySelectorAll('.hero-cta-btn');
-    const visualCard = slideEl.querySelector('.hero-image-card');
-    const decos = slideEl.querySelectorAll('.hero-deco-ring, .hero-deco-ring-2');
-    const floatBadges = slideEl.querySelectorAll('.hero-float-badge, .hero-float-badge-alt');
+    const heroImg = slideEl.querySelector('.hero-img');
 
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
     if (eyebrow) {
-      tl.fromTo(eyebrow, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.48, clearProps: 'transform,opacity' }, 0);
+      tl.fromTo(eyebrow, { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, clearProps: 'transform,opacity' }, 0);
     }
     if (lineInners.length) {
-      tl.fromTo(lineInners, { yPercent: 105, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.65, stagger: 0.12, clearProps: 'transform,opacity' }, 0.08);
+      tl.fromTo(lineInners, { yPercent: 105, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.6, stagger: 0.1, clearProps: 'transform,opacity' }, 0.06);
     }
     if (highlightBars.length) {
-      tl.fromTo(highlightBars, { scaleX: 0 }, { scaleX: 1, duration: 0.55, ease: 'power2.out', clearProps: 'transform' }, 0.42);
+      tl.fromTo(highlightBars, { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power2.out', clearProps: 'transform' }, 0.36);
     }
     if (desc) {
-      tl.fromTo(desc, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, clearProps: 'transform,opacity' }, 0.28);
+      tl.fromTo(desc, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, clearProps: 'transform,opacity' }, 0.24);
     }
     if (ctas.length) {
-      tl.fromTo(ctas, { y: 14, scale: 0.94, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.45, stagger: 0.09, ease: 'back.out(1.4)', clearProps: 'transform,opacity' }, 0.38);
+      tl.fromTo(ctas, { y: 12, scale: 0.95, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.42, stagger: 0.08, ease: 'back.out(1.4)', clearProps: 'transform,opacity' }, 0.32);
     }
-    if (visualCard) {
-      tl.fromTo(visualCard, { x: 40, scale: 0.96, opacity: 0 }, { x: 0, scale: 1, opacity: 1, duration: 0.72, clearProps: 'opacity' }, 0.15);
-    }
-    if (decos.length) {
-      tl.fromTo(decos, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, stagger: 0.1, clearProps: 'opacity' }, 0.25);
-    }
-    if (floatBadges.length) {
-      tl.fromTo(floatBadges, { y: 16, scale: 0.92, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.5, stagger: 0.12, ease: 'back.out(1.5)', clearProps: 'opacity' }, 0.5);
-    }
-  }
-
-  function initHeroAmbientMotion() {
-    if (!window.gsap || prefersReduced) return;
-    const gsap = window.gsap;
-
-    // Gentle floating motion on the hero image card and decorative chips
-    gsap.to('.hero-image-card', {
-      y: -7,
-      duration: 3.6,
-      ease: 'sine.inOut',
-      yoyo: true,
-      repeat: -1,
-    });
-
-    gsap.to('.hero-float-badge', {
-      y: -6,
-      duration: 2.9,
-      ease: 'sine.inOut',
-      yoyo: true,
-      repeat: -1,
-      delay: 0.4,
-    });
-
-    gsap.to('.hero-float-badge-alt', {
-      y: 6,
-      duration: 3.3,
-      ease: 'sine.inOut',
-      yoyo: true,
-      repeat: -1,
-      delay: 0.8,
-    });
-
-    // Slow ambient background lighting and decorative movement
-    gsap.to('.hero-ambient-glow', {
-      x: 18,
-      y: 14,
-      scale: 1.06,
-      duration: 7,
-      ease: 'sine.inOut',
-      yoyo: true,
-      repeat: -1,
-    });
-
-    gsap.to('.hero-ambient-glow-alt', {
-      x: -14,
-      y: -12,
-      scale: 1.05,
-      duration: 8.5,
-      ease: 'sine.inOut',
-      yoyo: true,
-      repeat: -1,
-    });
-
-    gsap.to('.hero-deco-ring', {
-      rotation: -2,
-      y: -5,
-      duration: 5,
-      ease: 'sine.inOut',
-      yoyo: true,
-      repeat: -1,
-    });
-
-    // Subtle ScrollTrigger parallax for the hero visual column
-    if (window.ScrollTrigger) {
-      gsap.registerPlugin(window.ScrollTrigger);
-      const heroSec = document.getElementById('hero-section');
-      const visualWrap = document.querySelector('.hero-visual-wrap');
-      if (heroSec && visualWrap) {
-        gsap.to(visualWrap, {
-          yPercent: -6,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: heroSec,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: 0.8,
-          }
-        });
-      }
+    if (heroImg) {
+      gsap.killTweensOf(heroImg);
+      gsap.fromTo(heroImg, { scale: 1.06 }, { scale: 1, duration: 4.8, ease: 'power1.out' });
     }
   }
 
@@ -250,7 +162,6 @@
 
     if (typeof window.Swiper === 'undefined' || !hasMultiple) {
       triggerInitialEntrance(slides[0]);
-      initHeroAmbientMotion();
       return;
     }
 
@@ -259,9 +170,14 @@
 
     const swiper = new window.Swiper(container, {
       loop: true,
-      speed: 650,
+      autoHeight: true,
+      effect: 'fade',
+      fadeEffect: {
+        crossFade: true,
+      },
+      speed: 750,
       autoplay: {
-        delay: 7000,
+        delay: 4800,
         disableOnInteraction: false,
         pauseOnMouseEnter: true,
       },
@@ -282,8 +198,6 @@
         }
       }
     });
-
-    initHeroAmbientMotion();
 
     if (pauseBtn && swiper.autoplay) {
       pauseBtn.addEventListener('click', () => {

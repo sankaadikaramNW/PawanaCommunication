@@ -25,18 +25,35 @@ function public_base_path(): string
     }
 
     $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
+    $requestUriPath = str_replace('\\', '/', (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
     $publicDir = str_replace('\\', '/', realpath(dirname(__DIR__, 2) . '/public') ?: '');
     $docRoot = str_replace('\\', '/', realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '');
 
     if ($docRoot !== '' && $publicDir !== '' && str_starts_with(strtolower($publicDir), strtolower($docRoot))) {
         $rel = substr($publicDir, strlen($docRoot));
-        $base = rtrim('/' . ltrim($rel, '/'), '/');
+        $relClean = rtrim('/' . ltrim($rel, '/'), '/');
+
+        // When DocumentRoot is the project root (shared hosting) and mod_rewrite
+        // transparently forwards clean URLs into /public/, omit /public from generated URLs.
+        if (str_ends_with(strtolower($relClean), '/public')
+            && str_contains(strtolower($scriptName), '/public/')
+            && !str_contains(strtolower($requestUriPath), '/public')) {
+            $base = substr($relClean, 0, -strlen('/public'));
+            return $base;
+        }
+
+        $base = $relClean;
         return $base;
     }
 
     // Fallback when running under CLI or non-standard server
     if (preg_match('#^(.*?/public)(?:/|$)#i', $scriptName, $m)) {
-        $base = rtrim($m[1], '/');
+        $matched = rtrim($m[1], '/');
+        if (!str_contains(strtolower($requestUriPath), '/public')) {
+            $base = substr($matched, 0, -strlen('/public'));
+            return $base;
+        }
+        $base = $matched;
         return $base;
     }
 

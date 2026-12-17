@@ -1,12 +1,35 @@
 Options -Indexes
+DirectoryIndex public/index.php index.php
 
-# Protect internal directories if project root is ever placed inside webroot
+# Block direct access to sensitive dotfiles (.env, .htaccess, .gitignore)
+<FilesMatch "^\.(env|htaccess|gitignore)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(app|config|database|storage)/ - [F,L]
+
+  # Protect internal application directories when project root is webroot
+  RewriteRule ^(app|config|database|storage)(/|$) - [F,L]
   RewriteRule ^\.env - [F,L]
 
-  # Forward root requests into public/ when DocumentRoot is project root
-  RewriteCond %{REQUEST_URI} !/public/
+  # Route root URL directly to public/index.php (avoids 403 on directory rewrite)
+  RewriteCond %{REQUEST_URI} !/public(/|$) [NC]
+  RewriteRule ^$ public/index.php [L,QSA]
+
+  # Route /admin cleanly without exposing /public/
+  RewriteCond %{REQUEST_URI} !/public(/|$) [NC]
+  RewriteRule ^admin/?$ public/admin/index.php [L,QSA]
+
+  # Forward all other non-public requests into public/
+  RewriteCond %{REQUEST_URI} !/public(/|$) [NC]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^(.*)$ public/$1 [L,QSA]
 </IfModule>

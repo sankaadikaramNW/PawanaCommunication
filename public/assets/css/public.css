@@ -28,18 +28,19 @@ dialog::backdrop { background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blu
   box-shadow: 0 0 18px 4px rgba(56, 189, 248, 0.65), 0 0 42px 8px rgba(7, 85, 245, 0.45);
 }
 
-/* Swiper pagination overrides to match Pawana pill dots */
-.pawana-hero-swiper .swiper-pagination-bullet {
+/* Swiper pagination overrides for widescreen hero slider */
+#hero-pagination .swiper-pagination-bullet {
   width: 8px;
   height: 8px;
-  background-color: #CBD5E1;
+  background-color: rgba(255, 255, 255, 0.38);
   opacity: 1;
   border-radius: 9999px;
-  transition: width 220ms ease, background-color 220ms ease;
+  transition: width 240ms ease, background-color 240ms ease;
 }
-.pawana-hero-swiper .swiper-pagination-bullet-active {
-  width: 24px;
+#hero-pagination .swiper-pagination-bullet-active {
+  width: 26px;
   background-color: #0755F5;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
 
 .line-clamp-2 {

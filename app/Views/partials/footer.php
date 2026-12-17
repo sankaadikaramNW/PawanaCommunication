@@ -94,12 +94,14 @@ $isHome = (($activeNav ?? '') === 'home');
         </div>
       </div>
 
-      <div class="mt-10 pt-6 border-t border-on-deep-navy/15 flex flex-col sm:flex-row items-center justify-between gap-3 font-body text-body-sm text-on-deep-navy/65">
+      <div class="mt-10 pt-6 border-t border-on-deep-navy/15 flex flex-col sm:flex-row items-center justify-between gap-3 lg:pr-20 font-body text-body-sm text-on-deep-navy/65">
         <p><?= e($copyright) ?></p>
-        <div class="flex flex-wrap items-center gap-4">
+        <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-2">
           <a href="<?= e(url('privacy-policy.php')) ?>" class="hover:text-on-primary transition-colors">Privacy Policy</a>
           <a href="<?= e(url('terms.php')) ?>" class="hover:text-on-primary transition-colors">Terms &amp; Conditions</a>
           <span><?= e($footerSub) ?></span>
+          <span class="hidden sm:inline text-on-deep-navy/30" aria-hidden="true">|</span>
+          <span class="text-on-deep-navy/80">Powered By <strong class="font-semibold text-on-primary">Ceylonix</strong></span>
         </div>
       </div>
     </div>

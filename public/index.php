@@ -65,163 +65,149 @@ require dirname(__DIR__) . '/app/Views/partials/header.php';
     };
   ?>
 
-  <!-- 4. PREMIUM SPLIT-LAYOUT HERO SECTION -->
-  <section id="hero-section" class="relative overflow-hidden bg-gradient-to-b from-primary-light/75 via-background to-background border-b border-border/80">
-    <!-- Subtle Ambient Blue Lighting & Architectural Background Accents -->
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
-      <div class="hero-ambient-glow absolute -top-28 right-[-8%] w-[420px] h-[420px] sm:w-[560px] sm:h-[560px] rounded-full bg-primary/10 blur-3xl"></div>
-      <div class="hero-ambient-glow-alt absolute -bottom-32 left-[-6%] w-[320px] h-[320px] sm:w-[440px] sm:h-[440px] rounded-full bg-primary-light blur-3xl"></div>
-      <div class="hero-dot-grid absolute top-8 right-8 w-56 h-56 opacity-45 hidden lg:block"></div>
-    </div>
+  <!-- 4. WIDESCREEN CMS-DRIVEN HERO SLIDER SECTION -->
+  <section id="hero-section" class="relative overflow-hidden bg-background border-b border-border/80">
+    <!-- Full-Bleed Widescreen Hero Slider Container -->
+    <div id="hero-slider" class="relative bg-deep-navy overflow-hidden">
+      <div class="swiper pawana-hero-swiper">
+        <div class="swiper-wrapper">
+          <?php foreach ($heroSlidesList as $idx => $slide): ?>
+            <?php
+              $slideImg = !empty($slide['image_path']) ? asset_url($slide['image_path']) : asset_url('assets/images/hero-showcase.png');
+              $primaryUrl = !empty($slide['primary_btn_url']) ? $slide['primary_btn_url'] : 'products.php';
+              if (!str_starts_with($primaryUrl, '#') && !preg_match('#^https?://#i', $primaryUrl)) {
+                  $primaryUrl = url($primaryUrl);
+              }
+              $secondaryUrl = !empty($slide['secondary_btn_url']) ? $slide['secondary_btn_url'] : '';
+              if ($secondaryUrl !== '' && !str_starts_with($secondaryUrl, '#') && !preg_match('#^https?://#i', $secondaryUrl)) {
+                  $secondaryUrl = url($secondaryUrl);
+              }
+              // Highlighted text rendered in vibrant sky/primary accent for sharp contrast on deep navy
+              $lines = preg_split('/\r\n|\r|\n/', trim((string) ($slide['heading'] ?? ''))) ?: [(string) ($slide['heading'] ?? '')];
+              $highlightTrim = trim((string) ($slide['highlighted_text'] ?? ''));
+              $headingHtml = '';
+              foreach ($lines as $line) {
+                  $escapedLine = e($line);
+                  if ($highlightTrim !== '') {
+                      $escapedHighlight = e($highlightTrim);
+                      if (str_contains($escapedLine, $escapedHighlight)) {
+                          $highlightedHtml = '<span class="hero-highlight relative inline-block text-sky-400"><span>'
+                              . $escapedHighlight
+                              . '</span><span class="hero-highlight-bar absolute left-0 -bottom-1 w-full h-[4px] bg-primary rounded-full origin-left pointer-events-none" aria-hidden="true"></span></span>';
+                          $escapedLine = str_replace($escapedHighlight, $highlightedHtml, $escapedLine);
+                      }
+                  }
+                  $headingHtml .= '<span class="hero-line block overflow-hidden py-0.5"><span class="hero-line-inner block">' . $escapedLine . '</span></span>';
+              }
+            ?>
+            <div class="swiper-slide relative flex flex-col lg:flex-row lg:items-center lg:min-h-[540px] xl:min-h-[580px] bg-deep-navy">
 
-    <div class="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 sm:pt-12 sm:pb-12 lg:pt-14 lg:pb-14 relative z-10">
+              <!-- RIGHT HALF-TO-TWO-THIRDS: Admin-Uploaded Slider Image (full-width stacked below text on mobile/tablet) -->
+              <div class="relative w-full lg:absolute lg:inset-y-0 lg:right-0 lg:w-[66%] xl:w-[64%] overflow-hidden order-2 lg:order-none shrink-0">
+                <div class="relative w-full h-[230px] sm:h-[320px] lg:h-full">
+                  <img src="<?= e($slideImg) ?>"
+                       alt="<?= e($slide['image_alt'] ?: $slide['heading']) ?>"
+                       class="hero-img w-full h-full object-cover object-center will-change-transform select-none">
 
-      <!-- Hero Slider / Showcase -->
-      <div id="hero-slider" class="relative">
-        <div class="swiper pawana-hero-swiper">
-          <div class="swiper-wrapper">
-            <?php foreach ($heroSlidesList as $idx => $slide): ?>
-              <?php
-                $slideImg = !empty($slide['image_path']) ? asset_url($slide['image_path']) : asset_url('assets/images/hero-showcase.png');
-                $primaryUrl = !empty($slide['primary_btn_url']) ? $slide['primary_btn_url'] : 'products.php';
-                if (!str_starts_with($primaryUrl, '#') && !preg_match('#^https?://#i', $primaryUrl)) {
-                    $primaryUrl = url($primaryUrl);
-                }
-                $secondaryUrl = !empty($slide['secondary_btn_url']) ? $slide['secondary_btn_url'] : '';
-                if ($secondaryUrl !== '' && !str_starts_with($secondaryUrl, '#') && !preg_match('#^https?://#i', $secondaryUrl)) {
-                    $secondaryUrl = url($secondaryUrl);
-                }
-                $headingHtml = $renderHeroHeading((string) ($slide['heading'] ?? ''), $slide['highlighted_text'] ?? null);
-              ?>
-              <div class="swiper-slide">
-                <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12 py-2">
-
-                  <!-- LEFT SIDE: Introductory Label, Display Headline, Description, CTAs -->
-                  <div class="lg:col-span-6 flex flex-col items-start text-left">
-                    <?php if (!empty($slide['eyebrow'])): ?>
-                      <div class="hero-eyebrow inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-primary/20 shadow-xs mb-5">
-                        <span class="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
-                        <span class="font-label text-[11px] sm:text-label-sm font-semibold text-primary uppercase tracking-[0.08em]"><?= e($slide['eyebrow']) ?></span>
-                      </div>
-                    <?php endif; ?>
-
-                    <?php if ($idx === 0): ?>
-                      <h1 class="hero-title font-display font-bold text-[34px] leading-[1.12] sm:text-[44px] lg:text-[52px] xl:text-[58px] tracking-[-0.025em] text-deep-navy mb-5 text-balance">
-                        <?= $headingHtml ?>
-                      </h1>
-                    <?php else: ?>
-                      <h2 class="hero-title font-display font-bold text-[34px] leading-[1.12] sm:text-[44px] lg:text-[52px] xl:text-[58px] tracking-[-0.025em] text-deep-navy mb-5 text-balance">
-                        <?= $headingHtml ?>
-                      </h2>
-                    <?php endif; ?>
-
-                    <?php if (!empty($slide['description'])): ?>
-                      <p class="hero-desc font-body text-body-lg sm:text-[17px] leading-relaxed text-on-surface-subtle max-w-[540px] mb-8 text-pretty">
-                        <?= e($slide['description']) ?>
-                      </p>
-                    <?php endif; ?>
-
-                    <div class="hero-actions flex flex-wrap items-center gap-3.5">
-                      <?php if (!empty($slide['primary_btn_label'])): ?>
-                        <a href="<?= e($primaryUrl) ?>"
-                           class="hero-cta-btn group inline-flex items-center justify-center gap-2.5 bg-primary hover:bg-primary-hover text-on-primary px-7 py-3.5 rounded-full font-label text-label-lg shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/30 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                          <span><?= e($slide['primary_btn_label']) ?></span>
-                          <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true"></i>
-                        </a>
-                      <?php endif; ?>
-
-                      <?php if (!empty($slide['secondary_btn_label']) && $secondaryUrl !== ''): ?>
-                        <a href="<?= e($secondaryUrl) ?>"
-                           class="hero-cta-btn group inline-flex items-center justify-center gap-2.5 bg-surface hover:bg-primary-light text-deep-navy hover:text-primary border border-border-strong hover:border-primary/40 px-7 py-3.5 rounded-full font-label text-label-lg shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                          <i data-lucide="phone-call" class="w-4 h-4 text-primary transition-transform duration-200 group-hover:scale-110" aria-hidden="true"></i>
-                          <span><?= e($slide['secondary_btn_label']) ?></span>
-                        </a>
-                      <?php endif; ?>
-                    </div>
-                  </div>
-
-                  <!-- RIGHT SIDE: Layered Product & Technology Visual Composition (45-50% width) -->
-                  <div class="lg:col-span-6 relative flex items-center justify-center">
-                    <div class="hero-visual-wrap relative w-full max-w-[580px] mx-auto px-2 sm:px-4 py-2">
-                      <!-- Decorative Layered Backdrop & Glow -->
-                      <div aria-hidden="true" class="hero-visual-glow absolute -inset-4 rounded-[32px] bg-gradient-to-tr from-primary/15 via-primary-light/80 to-surface blur-2xl opacity-90"></div>
-                      <div aria-hidden="true" class="hero-deco-ring absolute -top-3 -right-1 sm:right-2 w-28 h-28 rounded-2xl border border-primary/20 bg-primary-light/50 -rotate-6"></div>
-                      <div aria-hidden="true" class="hero-deco-ring-2 absolute -bottom-3 left-0 sm:left-3 w-24 h-24 rounded-full border border-primary/15 bg-surface/70"></div>
-
-                      <!-- Main Layered Image Frame -->
-                      <div class="hero-image-card relative rounded-2xl bg-gradient-to-br from-surface via-primary-light/50 to-surface p-2.5 sm:p-3.5 border border-primary/15 shadow-xl shadow-deep-navy/[0.07]">
-                        <div class="relative rounded-xl overflow-hidden bg-primary-light aspect-[4/3]">
-                          <img src="<?= e($slideImg) ?>"
-                               alt="<?= e($slide['image_alt'] ?: $slide['heading']) ?>"
-                               <?= $idx > 0 ? 'loading="lazy"' : '' ?>
-                               class="hero-img w-full h-full object-cover will-change-transform">
-                          <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-white/15"></div>
-                        </div>
-                      </div>
-
-                      <!-- Subtle Floating Depth Chips (Pawana Palette) -->
-                      <div class="hero-float-badge hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/95 backdrop-blur-md border border-border shadow-md absolute -top-2 right-6 z-20">
-                        <span class="w-2 h-2 rounded-full bg-whatsapp shrink-0" aria-hidden="true"></span>
-                        <span class="font-label text-[12px] font-semibold text-deep-navy">In-Store &amp; WhatsApp</span>
-                      </div>
-
-                      <div class="hero-float-badge-alt hidden sm:flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-surface/95 backdrop-blur-md border border-border shadow-lg absolute -bottom-3 left-6 z-20">
-                        <div class="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
-                          <i data-lucide="smartphone" class="w-4 h-4" aria-hidden="true"></i>
-                        </div>
-                        <div class="leading-tight">
-                          <p class="font-label text-[12px] font-semibold text-deep-navy">Tech, Books &amp; Services</p>
-                          <p class="font-body text-[11px] text-secondary-text">Your trusted local store</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
+                  <!-- Lighter left gradient blend into Deep Navy overlay on desktop -->
+                  <div aria-hidden="true" class="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[26%] bg-gradient-to-r from-deep-navy/95 via-deep-navy/40 to-transparent"></div>
+                  <!-- Subtle top blend on mobile where image stacks below text -->
+                  <div aria-hidden="true" class="lg:hidden pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-deep-navy/80 to-transparent"></div>
+                  <!-- Subtle dark shading along the bottom edge -->
+                  <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-deep-navy/60 via-deep-navy/20 to-transparent"></div>
                 </div>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
 
-        <?php if ($hasMultipleSlides): ?>
-          <!-- Minimal Slider Controls (shown when multiple slides are active in CMS) -->
-          <div class="mt-6 flex items-center justify-between gap-4">
+              <!-- LEFT OVERLAY CONTENT: Introductory Label, Headline, Description, CTAs -->
+              <div class="relative z-10 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-6 sm:pt-10 sm:pb-8 lg:py-16 order-1 lg:order-none">
+                <div class="w-full max-w-xl lg:max-w-[560px] flex flex-col items-start text-left">
+                  <?php if (!empty($slide['eyebrow'])): ?>
+                    <div class="hero-eyebrow inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full bg-white/10 border border-white/15 backdrop-blur-sm mb-4 sm:mb-5 max-w-full">
+                      <span class="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+                      <span class="font-label text-[10px] sm:text-label-sm font-semibold text-primary-light uppercase tracking-[0.06em] sm:tracking-[0.08em] leading-snug"><?= e($slide['eyebrow']) ?></span>
+                    </div>
+                  <?php endif; ?>
+
+                  <?php if ($idx === 0): ?>
+                    <h1 class="hero-title font-display font-bold text-[30px] leading-[1.14] sm:text-[42px] lg:text-[50px] xl:text-[56px] tracking-[-0.025em] text-on-primary mb-3.5 sm:mb-5 text-balance">
+                      <?= $headingHtml ?>
+                    </h1>
+                  <?php else: ?>
+                    <h2 class="hero-title font-display font-bold text-[30px] leading-[1.14] sm:text-[42px] lg:text-[50px] xl:text-[56px] tracking-[-0.025em] text-on-primary mb-3.5 sm:mb-5 text-balance">
+                      <?= $headingHtml ?>
+                    </h2>
+                  <?php endif; ?>
+
+                  <?php if (!empty($slide['description'])): ?>
+                    <p class="hero-desc font-body text-[14px] sm:text-[17px] leading-relaxed text-on-deep-navy/85 max-w-[500px] mb-6 sm:mb-7 text-pretty">
+                      <?= e($slide['description']) ?>
+                    </p>
+                  <?php endif; ?>
+
+                  <div class="hero-actions flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <?php if (!empty($slide['primary_btn_label'])): ?>
+                      <a href="<?= e($primaryUrl) ?>"
+                         class="hero-cta-btn group inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-on-primary px-6 py-3 sm:px-7 sm:py-3.5 rounded-full font-label text-label-md sm:text-label-lg whitespace-nowrap shadow-lg shadow-primary/30 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-deep-navy">
+                        <span><?= e($slide['primary_btn_label']) ?></span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true"></i>
+                      </a>
+                    <?php endif; ?>
+
+                    <?php if (!empty($slide['secondary_btn_label']) && $secondaryUrl !== ''): ?>
+                      <a href="<?= e($secondaryUrl) ?>"
+                         class="hero-cta-btn group inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-on-primary border border-white/25 px-6 py-3 sm:px-7 sm:py-3.5 rounded-full font-label text-label-md sm:text-label-lg whitespace-nowrap backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-deep-navy">
+                        <i data-lucide="phone-call" class="w-4 h-4 shrink-0 text-sky-400 transition-transform duration-200 group-hover:scale-110" aria-hidden="true"></i>
+                        <span><?= e($slide['secondary_btn_label']) ?></span>
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+
+      <?php if ($hasMultipleSlides): ?>
+        <!-- Slider Controls Overlay (Bottom Bar) -->
+        <div class="relative lg:absolute lg:bottom-5 lg:inset-x-0 z-20 bg-deep-navy/90 lg:bg-transparent border-t border-white/10 lg:border-t-0">
+          <div class="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-0 flex items-center justify-between gap-4">
             <div class="flex items-center gap-2">
-              <button type="button" id="hero-prev" aria-label="Previous slide" class="w-9 h-9 rounded-full bg-surface border border-border text-on-surface hover:border-primary hover:text-primary inline-flex items-center justify-center shadow-xs transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <button type="button" id="hero-prev" aria-label="Previous slide" class="w-9 h-9 rounded-full bg-white/10 hover:bg-primary border border-white/20 hover:border-primary text-on-primary inline-flex items-center justify-center backdrop-blur-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
                 <i data-lucide="chevron-left" class="w-4 h-4"></i>
               </button>
-              <button type="button" id="hero-next" aria-label="Next slide" class="w-9 h-9 rounded-full bg-surface border border-border text-on-surface hover:border-primary hover:text-primary inline-flex items-center justify-center shadow-xs transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <button type="button" id="hero-next" aria-label="Next slide" class="w-9 h-9 rounded-full bg-white/10 hover:bg-primary border border-white/20 hover:border-primary text-on-primary inline-flex items-center justify-center backdrop-blur-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
               </button>
-              <button type="button" id="hero-pause" aria-label="Pause automatic slider" class="w-9 h-9 rounded-full bg-surface border border-border text-secondary-text hover:text-primary inline-flex items-center justify-center shadow-xs transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <button type="button" id="hero-pause" aria-label="Pause automatic slider" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-on-deep-navy/85 hover:text-on-primary inline-flex items-center justify-center backdrop-blur-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
                 <i data-lucide="pause" class="w-3.5 h-3.5"></i>
               </button>
             </div>
             <div id="hero-pagination" class="flex items-center gap-2 !w-auto"></div>
           </div>
-        <?php endif; ?>
-      </div>
-
-      <!-- 5. TRUST INDICATORS / BUSINESS HIGHLIGHTS (CMS-Driven) -->
-      <?php if (!empty($benefits)): ?>
-        <div id="hero-benefits-strip" class="mt-10 lg:mt-12 pt-7 border-t border-border/80">
-          <div class="grid <?= e($benefitGridCols) ?> gap-4 lg:gap-6">
-            <?php foreach ($benefits as $benefit): ?>
-              <div class="hero-benefit-item flex items-center gap-3.5 bg-surface/90 backdrop-blur-sm border border-border rounded-xl px-4 py-3.5 shadow-xs hover:border-primary/35 hover:shadow-sm transition-all duration-200">
-                <div class="w-10 h-10 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
-                  <i data-lucide="<?= e($benefit['icon_name']) ?>" class="w-5 h-5" aria-hidden="true"></i>
-                </div>
-                <div class="min-w-0">
-                  <h3 class="font-title text-title-sm text-deep-navy font-semibold leading-snug"><?= e($benefit['title']) ?></h3>
-                  <p class="font-body text-body-sm text-secondary-text leading-snug"><?= e($benefit['subtitle']) ?></p>
-                </div>
-              </div>
-            <?php endforeach; ?>
-          </div>
         </div>
       <?php endif; ?>
-
     </div>
+
+    <!-- 5. TRUST INDICATORS / BUSINESS HIGHLIGHTS (CMS-Driven) -->
+    <?php if (!empty($benefits)): ?>
+      <div id="hero-benefits-strip" class="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid <?= e($benefitGridCols) ?> gap-4 lg:gap-6">
+          <?php foreach ($benefits as $benefit): ?>
+            <div class="hero-benefit-item flex items-center gap-3.5 bg-surface border border-border rounded-xl px-4 py-3.5 shadow-xs hover:border-primary/35 hover:shadow-sm transition-all duration-200">
+              <div class="w-10 h-10 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
+                <i data-lucide="<?= e($benefit['icon_name']) ?>" class="w-5 h-5" aria-hidden="true"></i>
+              </div>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-sm text-deep-navy font-semibold leading-snug"><?= e($benefit['title']) ?></h3>
+                <p class="font-body text-body-sm text-secondary-text leading-snug"><?= e($benefit['subtitle']) ?></p>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+    <?php endif; ?>
   </section>
 
   <!-- 6. EXPLORE OUR CATEGORIES SECTION -->

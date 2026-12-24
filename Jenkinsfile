@@ -196,8 +196,14 @@ EOF
                 ]) {
                     sh '''
                         set -euo pipefail
+                        CLEAN_KEY="$(mktemp)"
+                        trap 'rm -f "${CLEAN_KEY}"' EXIT
+                        tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
+                        printf '\n' >> "${CLEAN_KEY}"
+                        chmod 600 "${CLEAN_KEY}"
+
                         TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
-                        ssh -i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST}" '
+                        ssh -i "${CLEAN_KEY}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST}" '
                             for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do
                                 if systemctl list-units --type=service --all | grep -q "${svc}"; then
                                     sudo -n systemctl reload "${svc}" && echo "Reloaded ${svc}" || true

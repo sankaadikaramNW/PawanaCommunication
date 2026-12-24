@@ -17,13 +17,13 @@ pipeline {
     parameters {
         string(
             name: 'SERVER_HOST',
-            defaultValue: 'your-server-ip-or-domain',
+            defaultValue: '130.210.18.73',
             description: 'Target VPS / CloudPanel server IP or hostname'
         )
         string(
             name: 'SERVER_USER',
-            defaultValue: '',
-            description: 'Optional SSH username override (leave blank to use username from Jenkins credential)'
+            defaultValue: 'ubuntu',
+            description: 'SSH username on the target server'
         )
         string(
             name: 'SERVER_PORT',
@@ -55,7 +55,7 @@ pipeline {
     stages {
         stage('Structure & Syntax Check') {
             steps {
-                sh '''
+                sh '''#!/usr/bin/env bash
                     set -euo pipefail
 
                     for dir in app config database public storage; do
@@ -91,14 +91,16 @@ pipeline {
                         usernameVariable: 'SSH_CRED_USER'
                     )
                 ]) {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
 
-                        if [ -z "${SERVER_HOST}" ] || [ "${SERVER_HOST}" = "your-server-ip-or-domain" ]; then
+                        SERVER_HOST_TRIMMED="$(printf '%s' "${SERVER_HOST}" | xargs)"
+                        if [ -z "${SERVER_HOST_TRIMMED}" ] || [ "${SERVER_HOST_TRIMMED}" = "your-server-ip-or-domain" ]; then
                             echo "ERROR: Set the SERVER_HOST build parameter to your server IP or hostname."
                             exit 1
                         fi
 
+<<<<<<< HEAD
                         TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
                         REMOTE="${TARGET_USER}@${SERVER_HOST}"
 
@@ -137,6 +139,69 @@ pipeline {
                             . | ssh "${SSH_ARGS[@]}" "${REMOTE}" "rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'"
 
                         ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
+=======
+                        TARGET_USER="$(printf '%s' "${SERVER_USER:-${SSH_CRED_USER:-}}" | xargs)"
+                        if [ -z "${TARGET_USER}" ] || [ "${TARGET_USER}" = "${SERVER_HOST_TRIMMED}" ]; then
+                            echo "ERROR: Invalid SSH username '${TARGET_USER}'. Set SERVER_USER (e.g. ubuntu) or fix credential '${SSH_CREDENTIALS_ID}'."
+                            exit 1
+                        fi
+
+                        REMOTE="${TARGET_USER}@${SERVER_HOST_TRIMMED}"
+                        SSH_OPTS="-i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
+
+                        echo "Preparing remote directories on ${REMOTE}..."
+                        eval ssh ${SSH_OPTS} "${REMOTE}" "\"mkdir -p '${DEPLOY_PATH}' '${DEPLOY_PATH}/public/assets/uploads' '${DEPLOY_PATH}/storage/logs'\""
+
+                        if command -v rsync >/dev/null 2>&1; then
+                            echo "Syncing via rsync (preserving .env, uploads, and logs)..."
+                            rsync -az --delete --omit-dir-times \
+                                --exclude='.git/' \
+                                --exclude='.github/' \
+                                --exclude='.vscode/' \
+                                --exclude='.idea/' \
+                                --exclude='.env' \
+                                --exclude='.env.*' \
+                                --exclude='Jenkinsfile' \
+                                --exclude='runcmd.txt' \
+                                --exclude='storage/logs/*.log' \
+                                --exclude='public/assets/uploads/*' \
+                                -e "ssh ${SSH_OPTS}" \
+                                ./ "${REMOTE}:${DEPLOY_PATH}/"
+                        else
+                            echo "rsync not found in Jenkins container; deploying via tar + ssh..."
+                            STAGE_DIR="/tmp/pawana_stage_${BUILD_NUMBER}"
+                            tar -czf - \
+                                --exclude='.git' \
+                                --exclude='.github' \
+                                --exclude='.vscode' \
+                                --exclude='.idea' \
+                                --exclude='.env' \
+                                --exclude='.env.*' \
+                                --exclude='Jenkinsfile' \
+                                --exclude='runcmd.txt' \
+                                --exclude='storage/logs/*.log' \
+                                --exclude='public/assets/uploads/*' \
+                                . | eval ssh ${SSH_OPTS} "${REMOTE}" "\"rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'\""
+
+                            eval ssh ${SSH_OPTS} "${REMOTE}" "bash -s" <<EOF
+                                set -euo pipefail
+                                if command -v rsync >/dev/null 2>&1; then
+                                    rsync -a --delete --omit-dir-times \
+                                        --exclude='.env' \
+                                        --exclude='.env.*' \
+                                        --exclude='storage/logs/*.log' \
+                                        --exclude='public/assets/uploads/*' \
+                                        "${STAGE_DIR}/" "${DEPLOY_PATH}/"
+                                else
+                                    cp -a "${STAGE_DIR}/." "${DEPLOY_PATH}/"
+                                fi
+                                rm -rf "${STAGE_DIR}"
+EOF
+                        fi
+
+                        echo "Validating PHP syntax on remote server & setting permissions..."
+                        eval ssh ${SSH_OPTS} "${REMOTE}" "bash -s" <<EOF
+>>>>>>> 1003af26e53cb7d6d8695a411ef5331e079818d1
                             set -euo pipefail
                             RUN_AS=""
                             if [ ! -w "${DEPLOY_PATH}" ] && [ "\$(id -u)" -ne 0 ]; then
@@ -194,8 +259,9 @@ EOF
                         usernameVariable: 'SSH_CRED_USER'
                     )
                 ]) {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
+<<<<<<< HEAD
                         CLEAN_KEY="$(mktemp)"
                         trap 'rm -f "${CLEAN_KEY}"' EXIT
                         tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
@@ -204,6 +270,18 @@ EOF
 
                         TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
                         ssh -i "${CLEAN_KEY}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST}" '
+=======
+
+                        SERVER_HOST_TRIMMED="$(printf '%s' "${SERVER_HOST}" | xargs)"
+                        TARGET_USER="$(printf '%s' "${SERVER_USER:-${SSH_CRED_USER:-}}" | xargs)"
+                        if [ -z "${SERVER_HOST_TRIMMED}" ] || [ -z "${TARGET_USER}" ] || [ "${TARGET_USER}" = "${SERVER_HOST_TRIMMED}" ]; then
+                            echo "ERROR: Invalid SERVER_HOST or SSH username for Reload Services."
+                            exit 1
+                        fi
+
+                        SSH_OPTS="-i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
+                        eval ssh ${SSH_OPTS} "${TARGET_USER}@${SERVER_HOST_TRIMMED}" '
+>>>>>>> 1003af26e53cb7d6d8695a411ef5331e079818d1
                             for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do
                                 if systemctl list-units --type=service --all | grep -q "${svc}"; then
                                     sudo -n systemctl reload "${svc}" && echo "Reloaded ${svc}" || true
@@ -221,7 +299,7 @@ EOF
                 expression { return params.HEALTH_CHECK_URL?.trim() }
             }
             steps {
-                sh '''
+                sh '''#!/usr/bin/env bash
                     set -euo pipefail
                     echo "Checking ${HEALTH_CHECK_URL}..."
                     BODY=$(curl -fsSL --max-time 15 "${HEALTH_CHECK_URL}")

@@ -88,6 +88,7 @@ pipeline {
                     sshUserPrivateKey(
                         credentialsId: params.SSH_CREDENTIALS_ID,
                         keyFileVariable: 'SSH_KEY_FILE',
+                        passphraseVariable: 'SSH_KEY_PASSPHRASE',
                         usernameVariable: 'SSH_CRED_USER'
                     )
                 ]) {
@@ -110,7 +111,12 @@ pipeline {
 
                         # Normalize line endings & permissions on temporary SSH key copy
                         CLEAN_KEY="$(mktemp)"
-                        trap 'rm -f "${CLEAN_KEY}"' EXIT
+                        ASKPASS_SCRIPT=""
+                        cleanup() {
+                            rm -f "${CLEAN_KEY}" "${ASKPASS_SCRIPT}"
+                        }
+                        trap cleanup EXIT
+
                         tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
                         printf '\n' >> "${CLEAN_KEY}"
                         chmod 600 "${CLEAN_KEY}"
@@ -118,6 +124,29 @@ pipeline {
                         if head -n 1 "${CLEAN_KEY}" | grep -q "PuTTY-User-Key-File"; then
                             echo "ERROR: Jenkins credential '${SSH_CREDENTIALS_ID}' contains a PuTTY (.ppk) key."
                             echo "Convert it in PuTTYgen (Conversions -> Export OpenSSH key) or generate an OpenSSH key with ssh-keygen."
+                            exit 1
+                        fi
+
+                        if ! grep -q "BEGIN .*PRIVATE KEY" "${CLEAN_KEY}" || ! grep -q "END .*PRIVATE KEY" "${CLEAN_KEY}"; then
+                            echo "ERROR: Credential '${SSH_CREDENTIALS_ID}' is not a valid PEM/OpenSSH private key (missing BEGIN/END PRIVATE KEY lines, or a public key was pasted)."
+                            exit 1
+                        fi
+
+                        # Support passphrase-protected keys non-interactively via SSH_ASKPASS
+                        if [ -n "${SSH_KEY_PASSPHRASE:-}" ]; then
+                            ASKPASS_SCRIPT="$(mktemp)"
+                            cat > "${ASKPASS_SCRIPT}" <<'ASKPASS'
+#!/usr/bin/env sh
+printf '%s\n' "${SSH_KEY_PASSPHRASE}"
+ASKPASS
+                            chmod 700 "${ASKPASS_SCRIPT}"
+                            export SSH_ASKPASS="${ASKPASS_SCRIPT}"
+                            export SSH_ASKPASS_REQUIRE="force"
+                            export DISPLAY="dummy:0"
+                        fi
+
+                        if ! ssh-keygen -l -f "${CLEAN_KEY}" >/dev/null 2>&1; then
+                            echo "ERROR: OpenSSH cannot parse '${SSH_CREDENTIALS_ID}'. Re-paste the full OpenSSH private key or generate a new key with: ssh-keygen -t ed25519 -N '' -f ~/.ssh/jenkins_deploy"
                             exit 1
                         fi
 
@@ -197,6 +226,7 @@ EOF
                     sshUserPrivateKey(
                         credentialsId: params.SSH_CREDENTIALS_ID,
                         keyFileVariable: 'SSH_KEY_FILE',
+                        passphraseVariable: 'SSH_KEY_PASSPHRASE',
                         usernameVariable: 'SSH_CRED_USER'
                     )
                 ]) {
@@ -211,10 +241,26 @@ EOF
                         fi
 
                         CLEAN_KEY="$(mktemp)"
-                        trap 'rm -f "${CLEAN_KEY}"' EXIT
+                        ASKPASS_SCRIPT=""
+                        cleanup() {
+                            rm -f "${CLEAN_KEY}" "${ASKPASS_SCRIPT}"
+                        }
+                        trap cleanup EXIT
                         tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
                         printf '\n' >> "${CLEAN_KEY}"
                         chmod 600 "${CLEAN_KEY}"
+
+                        if [ -n "${SSH_KEY_PASSPHRASE:-}" ]; then
+                            ASKPASS_SCRIPT="$(mktemp)"
+                            cat > "${ASKPASS_SCRIPT}" <<'ASKPASS'
+#!/usr/bin/env sh
+printf '%s\n' "${SSH_KEY_PASSPHRASE}"
+ASKPASS
+                            chmod 700 "${ASKPASS_SCRIPT}"
+                            export SSH_ASKPASS="${ASKPASS_SCRIPT}"
+                            export SSH_ASKPASS_REQUIRE="force"
+                            export DISPLAY="dummy:0"
+                        fi
 
                         ssh -i "${CLEAN_KEY}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST_TRIMMED}" '
                             for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do

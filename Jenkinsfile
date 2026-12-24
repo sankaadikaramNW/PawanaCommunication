@@ -117,8 +117,8 @@ pipeline {
                         }
                         trap cleanup EXIT
 
-                        tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
-                        printf '\n' >> "${CLEAN_KEY}"
+                        tr -d '\\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
+                        printf '\\n' >> "${CLEAN_KEY}"
                         chmod 600 "${CLEAN_KEY}"
 
                         if head -n 1 "${CLEAN_KEY}" | grep -q "PuTTY-User-Key-File"; then
@@ -137,7 +137,7 @@ pipeline {
                             ASKPASS_SCRIPT="$(mktemp)"
                             cat > "${ASKPASS_SCRIPT}" <<'ASKPASS'
 #!/usr/bin/env sh
-printf '%s\n' "${SSH_KEY_PASSPHRASE}"
+printf '%s\\n' "${SSH_KEY_PASSPHRASE}"
 ASKPASS
                             chmod 700 "${ASKPASS_SCRIPT}"
                             export SSH_ASKPASS="${ASKPASS_SCRIPT}"
@@ -154,7 +154,7 @@ ASKPASS
                         SITE_OWNER="$(echo "${DEPLOY_PATH}" | awk -F/ '{if ($2=="home" && $3!="") print $3}')"
 
                         echo "Testing SSH connection to ${REMOTE}..."
-                        ssh "${SSH_ARGS[@]}" "${REMOTE}" "echo Connected as \$(whoami)"
+                        ssh "${SSH_ARGS[@]}" "${REMOTE}" 'echo "Connected as $(whoami)"'
 
                         echo "Deploying application files (preserving .env, uploads, and logs)..."
                         STAGE_DIR="/tmp/pawana_stage_${BUILD_NUMBER}"
@@ -171,47 +171,51 @@ ASKPASS
                             --exclude='public/assets/uploads/*' \
                             . | ssh "${SSH_ARGS[@]}" "${REMOTE}" "rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'"
 
-                        ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
+                        ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s -- "${DEPLOY_PATH}" "${STAGE_DIR}" "${SITE_OWNER}" <<'REMOTE_EOF'
                             set -euo pipefail
+                            TARGET_DIR="$1"
+                            STAGE_TMP="$2"
+                            OWNER_USER="$3"
+
                             RUN_AS=""
-                            if [ ! -w "${DEPLOY_PATH}" ] && [ "\$(id -u)" -ne 0 ]; then
+                            if [ ! -w "${TARGET_DIR}" ] && [ "$(id -u)" -ne 0 ]; then
                                 if sudo -n true 2>/dev/null; then
                                     RUN_AS="sudo -n"
                                 fi
                             fi
 
-                            \${RUN_AS} mkdir -p "${DEPLOY_PATH}" "${DEPLOY_PATH}/public/assets/uploads" "${DEPLOY_PATH}/storage/logs"
+                            ${RUN_AS} mkdir -p "${TARGET_DIR}" "${TARGET_DIR}/public/assets/uploads" "${TARGET_DIR}/storage/logs"
 
                             if command -v rsync >/dev/null 2>&1; then
-                                \${RUN_AS} rsync -a --delete --omit-dir-times \
+                                ${RUN_AS} rsync -a --delete --omit-dir-times \
                                     --exclude='.env' \
                                     --exclude='.env.*' \
                                     --exclude='storage/logs/*.log' \
                                     --exclude='public/assets/uploads/*' \
-                                    "${STAGE_DIR}/" "${DEPLOY_PATH}/"
+                                    "${STAGE_TMP}/" "${TARGET_DIR}/"
                             else
-                                \${RUN_AS} cp -a "${STAGE_DIR}/." "${DEPLOY_PATH}/"
+                                ${RUN_AS} cp -a "${STAGE_TMP}/." "${TARGET_DIR}/"
                             fi
-                            rm -rf "${STAGE_DIR}"
+                            rm -rf "${STAGE_TMP}"
 
-                            cd "${DEPLOY_PATH}"
+                            cd "${TARGET_DIR}"
                             if command -v php >/dev/null 2>&1; then
                                 find app config public index.php -type f -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
                                 echo "Remote PHP syntax check passed."
                             fi
 
-                            \${RUN_AS} find "${DEPLOY_PATH}" -type d -exec chmod 755 {} +
-                            \${RUN_AS} find "${DEPLOY_PATH}" -type f -exec chmod 644 {} +
-                            \${RUN_AS} chmod 775 "${DEPLOY_PATH}/public/assets/uploads" "${DEPLOY_PATH}/storage/logs"
+                            ${RUN_AS} find "${TARGET_DIR}" -type d -exec chmod 755 {} +
+                            ${RUN_AS} find "${TARGET_DIR}" -type f -exec chmod 644 {} +
+                            ${RUN_AS} chmod 775 "${TARGET_DIR}/public/assets/uploads" "${TARGET_DIR}/storage/logs"
 
-                            if [ -n "${SITE_OWNER}" ] && id "${SITE_OWNER}" >/dev/null 2>&1 && [ "\$(whoami)" != "${SITE_OWNER}" ]; then
-                                \${RUN_AS} chown -R "${SITE_OWNER}:${SITE_OWNER}" "${DEPLOY_PATH}"
+                            if [ -n "${OWNER_USER}" ] && id "${OWNER_USER}" >/dev/null 2>&1 && [ "$(whoami)" != "${OWNER_USER}" ]; then
+                                ${RUN_AS} chown -R "${OWNER_USER}:${OWNER_USER}" "${TARGET_DIR}"
                             fi
 
-                            if [ ! -f "${DEPLOY_PATH}/.env" ]; then
-                                echo "WARNING: ${DEPLOY_PATH}/.env does not exist yet. Copy .env.example and set live DB credentials."
+                            if [ ! -f "${TARGET_DIR}/.env" ]; then
+                                echo "WARNING: ${TARGET_DIR}/.env does not exist yet. Copy .env.example and set live DB credentials."
                             fi
-EOF
+REMOTE_EOF
                     '''
                 }
             }
@@ -246,15 +250,15 @@ EOF
                             rm -f "${CLEAN_KEY}" "${ASKPASS_SCRIPT}"
                         }
                         trap cleanup EXIT
-                        tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
-                        printf '\n' >> "${CLEAN_KEY}"
+                        tr -d '\\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
+                        printf '\\n' >> "${CLEAN_KEY}"
                         chmod 600 "${CLEAN_KEY}"
 
                         if [ -n "${SSH_KEY_PASSPHRASE:-}" ]; then
                             ASKPASS_SCRIPT="$(mktemp)"
                             cat > "${ASKPASS_SCRIPT}" <<'ASKPASS'
 #!/usr/bin/env sh
-printf '%s\n' "${SSH_KEY_PASSPHRASE}"
+printf '%s\\n' "${SSH_KEY_PASSPHRASE}"
 ASKPASS
                             chmod 700 "${ASKPASS_SCRIPT}"
                             export SSH_ASKPASS="${ASKPASS_SCRIPT}"

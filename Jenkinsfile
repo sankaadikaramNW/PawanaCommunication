@@ -101,71 +101,77 @@ pipeline {
 
                         TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
                         REMOTE="${TARGET_USER}@${SERVER_HOST}"
-                        SSH_ARGS=(-i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes)
 
-                        echo "Preparing remote directories on ${REMOTE}..."
-                        ssh "${SSH_ARGS[@]}" "${REMOTE}" "mkdir -p '${DEPLOY_PATH}' '${DEPLOY_PATH}/public/assets/uploads' '${DEPLOY_PATH}/storage/logs'"
+                        # Normalize line endings & permissions on temporary SSH key copy
+                        CLEAN_KEY="$(mktemp)"
+                        trap 'rm -f "${CLEAN_KEY}"' EXIT
+                        tr -d '\r' < "${SSH_KEY_FILE}" > "${CLEAN_KEY}"
+                        printf '\n' >> "${CLEAN_KEY}"
+                        chmod 600 "${CLEAN_KEY}"
 
-                        if command -v rsync >/dev/null 2>&1; then
-                            echo "Syncing via rsync (preserving .env, uploads, and logs)..."
-                            rsync -az --delete --omit-dir-times \
-                                --exclude='.git/' \
-                                --exclude='.github/' \
-                                --exclude='.vscode/' \
-                                --exclude='.idea/' \
-                                --exclude='.env' \
-                                --exclude='.env.*' \
-                                --exclude='Jenkinsfile' \
-                                --exclude='runcmd.txt' \
-                                --exclude='storage/logs/*.log' \
-                                --exclude='public/assets/uploads/*' \
-                                -e "ssh -i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes" \
-                                ./ "${REMOTE}:${DEPLOY_PATH}/"
-                        else
-                            echo "rsync not found in Jenkins container; deploying via tar + ssh..."
-                            STAGE_DIR="/tmp/pawana_stage_${BUILD_NUMBER}"
-                            tar -czf - \
-                                --exclude='.git' \
-                                --exclude='.github' \
-                                --exclude='.vscode' \
-                                --exclude='.idea' \
-                                --exclude='.env' \
-                                --exclude='.env.*' \
-                                --exclude='Jenkinsfile' \
-                                --exclude='runcmd.txt' \
-                                --exclude='storage/logs/*.log' \
-                                --exclude='public/assets/uploads/*' \
-                                . | ssh "${SSH_ARGS[@]}" "${REMOTE}" "rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'"
-
-                            ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
-                                set -euo pipefail
-                                if command -v rsync >/dev/null 2>&1; then
-                                    rsync -a --delete --omit-dir-times \
-                                        --exclude='.env' \
-                                        --exclude='.env.*' \
-                                        --exclude='storage/logs/*.log' \
-                                        --exclude='public/assets/uploads/*' \
-                                        "${STAGE_DIR}/" "${DEPLOY_PATH}/"
-                                else
-                                    cp -a "${STAGE_DIR}/." "${DEPLOY_PATH}/"
-                                fi
-                                rm -rf "${STAGE_DIR}"
-EOF
+                        if head -n 1 "${CLEAN_KEY}" | grep -q "PuTTY-User-Key-File"; then
+                            echo "ERROR: Jenkins credential '${SSH_CREDENTIALS_ID}' contains a PuTTY (.ppk) key."
+                            echo "Convert it in PuTTYgen (Conversions -> Export OpenSSH key) or generate an OpenSSH key with ssh-keygen."
+                            exit 1
                         fi
 
-                        echo "Validating PHP syntax on remote server & setting permissions..."
+                        SSH_ARGS=(-i "${CLEAN_KEY}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes)
+                        SITE_OWNER="$(echo "${DEPLOY_PATH}" | awk -F/ '{if ($2=="home" && $3!="") print $3}')"
+
+                        echo "Testing SSH connection to ${REMOTE}..."
+                        ssh "${SSH_ARGS[@]}" "${REMOTE}" "echo Connected as \$(whoami)"
+
+                        echo "Deploying application files (preserving .env, uploads, and logs)..."
+                        STAGE_DIR="/tmp/pawana_stage_${BUILD_NUMBER}"
+                        tar -czf - \
+                            --exclude='.git' \
+                            --exclude='.github' \
+                            --exclude='.vscode' \
+                            --exclude='.idea' \
+                            --exclude='.env' \
+                            --exclude='.env.*' \
+                            --exclude='Jenkinsfile' \
+                            --exclude='runcmd.txt' \
+                            --exclude='storage/logs/*.log' \
+                            --exclude='public/assets/uploads/*' \
+                            . | ssh "${SSH_ARGS[@]}" "${REMOTE}" "rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'"
+
                         ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
                             set -euo pipefail
-                            cd "${DEPLOY_PATH}"
+                            RUN_AS=""
+                            if [ ! -w "${DEPLOY_PATH}" ] && [ "\$(id -u)" -ne 0 ]; then
+                                if sudo -n true 2>/dev/null; then
+                                    RUN_AS="sudo -n"
+                                fi
+                            fi
 
+                            \${RUN_AS} mkdir -p "${DEPLOY_PATH}" "${DEPLOY_PATH}/public/assets/uploads" "${DEPLOY_PATH}/storage/logs"
+
+                            if command -v rsync >/dev/null 2>&1; then
+                                \${RUN_AS} rsync -a --delete --omit-dir-times \
+                                    --exclude='.env' \
+                                    --exclude='.env.*' \
+                                    --exclude='storage/logs/*.log' \
+                                    --exclude='public/assets/uploads/*' \
+                                    "${STAGE_DIR}/" "${DEPLOY_PATH}/"
+                            else
+                                \${RUN_AS} cp -a "${STAGE_DIR}/." "${DEPLOY_PATH}/"
+                            fi
+                            rm -rf "${STAGE_DIR}"
+
+                            cd "${DEPLOY_PATH}"
                             if command -v php >/dev/null 2>&1; then
                                 find app config public index.php -type f -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
                                 echo "Remote PHP syntax check passed."
                             fi
 
-                            find "${DEPLOY_PATH}" -type d -exec chmod 755 {} +
-                            find "${DEPLOY_PATH}" -type f -exec chmod 644 {} +
-                            chmod 775 "${DEPLOY_PATH}/public/assets/uploads" "${DEPLOY_PATH}/storage/logs"
+                            \${RUN_AS} find "${DEPLOY_PATH}" -type d -exec chmod 755 {} +
+                            \${RUN_AS} find "${DEPLOY_PATH}" -type f -exec chmod 644 {} +
+                            \${RUN_AS} chmod 775 "${DEPLOY_PATH}/public/assets/uploads" "${DEPLOY_PATH}/storage/logs"
+
+                            if [ -n "${SITE_OWNER}" ] && id "${SITE_OWNER}" >/dev/null 2>&1 && [ "\$(whoami)" != "${SITE_OWNER}" ]; then
+                                \${RUN_AS} chown -R "${SITE_OWNER}:${SITE_OWNER}" "${DEPLOY_PATH}"
+                            fi
 
                             if [ ! -f "${DEPLOY_PATH}/.env" ]; then
                                 echo "WARNING: ${DEPLOY_PATH}/.env does not exist yet. Copy .env.example and set live DB credentials."

@@ -1,6 +1,7 @@
 // ============================================================================
 // Pawana Communication — Declarative Jenkins CI/CD Pipeline
 // Target: CloudPanel / Linux VPS (PHP 8.2+ / Nginx or Apache / MySQL 8)
+// Uses built-in withCredentials(sshUserPrivateKey) — no ssh-agent plugin needed
 // ============================================================================
 
 pipeline {
@@ -21,8 +22,8 @@ pipeline {
         )
         string(
             name: 'SERVER_USER',
-            defaultValue: 'pawana-sanka',
-            description: 'SSH / CloudPanel site system user (e.g., site user or deploy user)'
+            defaultValue: '',
+            description: 'Optional SSH username override (leave blank to use username from Jenkins credential)'
         )
         string(
             name: 'SERVER_PORT',
@@ -31,7 +32,7 @@ pipeline {
         )
         string(
             name: 'DEPLOY_PATH',
-            defaultValue: '/home/pawana-sanka/htdocs/pawana.sanka.com.lk',
+            defaultValue: '/home/pawana/htdocs/pawana.lk',
             description: 'Absolute site root path on the server (parent of public/)'
         )
         string(
@@ -41,7 +42,7 @@ pipeline {
         )
         string(
             name: 'HEALTH_CHECK_URL',
-            defaultValue: 'https://pawana.sanka.com.lk/',
+            defaultValue: 'https://pawana.lk/',
             description: 'Public URL to verify HTTP 200 after deployment (leave blank to skip)'
         )
         booleanParam(
@@ -51,17 +52,7 @@ pipeline {
         )
     }
 
-    environment {
-        SSH_OPTS = "-p ${params.SERVER_PORT} -o StrictHostKeyChecking=accept-new"
-    }
-
     stages {
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
-
         stage('Structure & Syntax Check') {
             steps {
                 sh '''
@@ -78,7 +69,7 @@ pipeline {
                         echo "Running PHP syntax lint..."
                         find app config public index.php -type f -name "*.php" -print0 | xargs -0 -n1 php -l
                     else
-                        echo "WARNING: php CLI not found on Jenkins agent; skipping local php -l."
+                        echo "INFO: php CLI not installed on Jenkins container; remote PHP lint will run during deploy."
                     fi
 
                     if command -v node >/dev/null 2>&1; then
@@ -93,37 +84,83 @@ pipeline {
 
         stage('Deploy to Server') {
             steps {
-                sshagent(credentials: [params.SSH_CREDENTIALS_ID]) {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: params.SSH_CREDENTIALS_ID,
+                        keyFileVariable: 'SSH_KEY_FILE',
+                        usernameVariable: 'SSH_CRED_USER'
+                    )
+                ]) {
                     sh '''
                         set -euo pipefail
 
-                        REMOTE="${SERVER_USER}@${SERVER_HOST}"
+                        if [ -z "${SERVER_HOST}" ] || [ "${SERVER_HOST}" = "your-server-ip-or-domain" ]; then
+                            echo "ERROR: Set the SERVER_HOST build parameter to your server IP or hostname."
+                            exit 1
+                        fi
 
-                        echo "Preparing remote directories..."
-                        ssh ${SSH_OPTS} "${REMOTE}" "mkdir -p '${DEPLOY_PATH}' '${DEPLOY_PATH}/public/assets/uploads' '${DEPLOY_PATH}/storage/logs'"
+                        TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
+                        REMOTE="${TARGET_USER}@${SERVER_HOST}"
+                        SSH_ARGS=(-i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes)
 
-                        echo "Syncing application files (preserving .env, uploads, and logs)..."
-                        rsync -az --delete --omit-dir-times \
-                            --exclude='.git/' \
-                            --exclude='.github/' \
-                            --exclude='.vscode/' \
-                            --exclude='.idea/' \
-                            --exclude='.env' \
-                            --exclude='.env.*' \
-                            --exclude='Jenkinsfile' \
-                            --exclude='runcmd.txt' \
-                            --exclude='storage/logs/*.log' \
-                            --exclude='public/assets/uploads/*' \
-                            -e "ssh ${SSH_OPTS}" \
-                            ./ "${REMOTE}:${DEPLOY_PATH}/"
+                        echo "Preparing remote directories on ${REMOTE}..."
+                        ssh "${SSH_ARGS[@]}" "${REMOTE}" "mkdir -p '${DEPLOY_PATH}' '${DEPLOY_PATH}/public/assets/uploads' '${DEPLOY_PATH}/storage/logs'"
+
+                        if command -v rsync >/dev/null 2>&1; then
+                            echo "Syncing via rsync (preserving .env, uploads, and logs)..."
+                            rsync -az --delete --omit-dir-times \
+                                --exclude='.git/' \
+                                --exclude='.github/' \
+                                --exclude='.vscode/' \
+                                --exclude='.idea/' \
+                                --exclude='.env' \
+                                --exclude='.env.*' \
+                                --exclude='Jenkinsfile' \
+                                --exclude='runcmd.txt' \
+                                --exclude='storage/logs/*.log' \
+                                --exclude='public/assets/uploads/*' \
+                                -e "ssh -i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes" \
+                                ./ "${REMOTE}:${DEPLOY_PATH}/"
+                        else
+                            echo "rsync not found in Jenkins container; deploying via tar + ssh..."
+                            STAGE_DIR="/tmp/pawana_stage_${BUILD_NUMBER}"
+                            tar -czf - \
+                                --exclude='.git' \
+                                --exclude='.github' \
+                                --exclude='.vscode' \
+                                --exclude='.idea' \
+                                --exclude='.env' \
+                                --exclude='.env.*' \
+                                --exclude='Jenkinsfile' \
+                                --exclude='runcmd.txt' \
+                                --exclude='storage/logs/*.log' \
+                                --exclude='public/assets/uploads/*' \
+                                . | ssh "${SSH_ARGS[@]}" "${REMOTE}" "rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'"
+
+                            ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
+                                set -euo pipefail
+                                if command -v rsync >/dev/null 2>&1; then
+                                    rsync -a --delete --omit-dir-times \
+                                        --exclude='.env' \
+                                        --exclude='.env.*' \
+                                        --exclude='storage/logs/*.log' \
+                                        --exclude='public/assets/uploads/*' \
+                                        "${STAGE_DIR}/" "${DEPLOY_PATH}/"
+                                else
+                                    cp -a "${STAGE_DIR}/." "${DEPLOY_PATH}/"
+                                fi
+                                rm -rf "${STAGE_DIR}"
+EOF
+                        fi
 
                         echo "Validating PHP syntax on remote server & setting permissions..."
-                        ssh ${SSH_OPTS} "${REMOTE}" bash -s <<EOF
+                        ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
                             set -euo pipefail
                             cd "${DEPLOY_PATH}"
 
                             if command -v php >/dev/null 2>&1; then
                                 find app config public index.php -type f -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
+                                echo "Remote PHP syntax check passed."
                             fi
 
                             find "${DEPLOY_PATH}" -type d -exec chmod 755 {} +
@@ -144,10 +181,17 @@ EOF
                 expression { return params.RELOAD_PHP_FPM }
             }
             steps {
-                sshagent(credentials: [params.SSH_CREDENTIALS_ID]) {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: params.SSH_CREDENTIALS_ID,
+                        keyFileVariable: 'SSH_KEY_FILE',
+                        usernameVariable: 'SSH_CRED_USER'
+                    )
+                ]) {
                     sh '''
                         set -euo pipefail
-                        ssh ${SSH_OPTS} "${SERVER_USER}@${SERVER_HOST}" '
+                        TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
+                        ssh -i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST}" '
                             for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do
                                 if systemctl list-units --type=service --all | grep -q "${svc}"; then
                                     sudo -n systemctl reload "${svc}" && echo "Reloaded ${svc}" || true

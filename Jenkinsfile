@@ -198,9 +198,8 @@ ASKPASS
                             fi
                             rm -rf "${STAGE_TMP}"
 
-                            cd "${TARGET_DIR}"
                             if command -v php >/dev/null 2>&1; then
-                                find app config public index.php -type f -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
+                                ${RUN_AS} find "${TARGET_DIR}/app" "${TARGET_DIR}/config" "${TARGET_DIR}/public" "${TARGET_DIR}/index.php" -type f -name "*.php" -print0 | xargs -0 -n1 ${RUN_AS} php -l >/dev/null
                                 echo "Remote PHP syntax check passed."
                             fi
 
@@ -212,7 +211,7 @@ ASKPASS
                                 ${RUN_AS} chown -R "${OWNER_USER}:${OWNER_USER}" "${TARGET_DIR}"
                             fi
 
-                            if [ ! -f "${TARGET_DIR}/.env" ]; then
+                            if ! ${RUN_AS} test -f "${TARGET_DIR}/.env"; then
                                 echo "WARNING: ${TARGET_DIR}/.env does not exist yet. Copy .env.example and set live DB credentials."
                             fi
 REMOTE_EOF

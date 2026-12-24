@@ -17,7 +17,7 @@ pipeline {
     parameters {
         string(
             name: 'SERVER_HOST',
-            defaultValue: 'your-server-ip-or-domain',
+            defaultValue: '130.210.18.73',
             description: 'Target VPS / CloudPanel server IP or hostname'
         )
         string(
@@ -94,13 +94,19 @@ pipeline {
                     sh '''
                         set -euo pipefail
 
-                        if [ -z "${SERVER_HOST}" ] || [ "${SERVER_HOST}" = "your-server-ip-or-domain" ]; then
+                        SERVER_HOST_TRIMMED="$(echo "${SERVER_HOST}" | xargs)"
+                        if [ -z "${SERVER_HOST_TRIMMED}" ] || [ "${SERVER_HOST_TRIMMED}" = "your-server-ip-or-domain" ]; then
                             echo "ERROR: Set the SERVER_HOST build parameter to your server IP or hostname."
                             exit 1
                         fi
 
-                        TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
-                        REMOTE="${TARGET_USER}@${SERVER_HOST}"
+                        TARGET_USER="$(echo "${SERVER_USER:-$SSH_CRED_USER}" | xargs)"
+                        if [ -z "${TARGET_USER}" ]; then
+                            echo "ERROR: SSH username is empty. Set SERVER_USER or configure it in credential '${SSH_CREDENTIALS_ID}'."
+                            exit 1
+                        fi
+
+                        REMOTE="${TARGET_USER}@${SERVER_HOST_TRIMMED}"
                         SSH_ARGS=(-i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes)
 
                         echo "Preparing remote directories on ${REMOTE}..."
@@ -190,8 +196,9 @@ EOF
                 ]) {
                     sh '''
                         set -euo pipefail
-                        TARGET_USER="${SERVER_USER:-$SSH_CRED_USER}"
-                        ssh -i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST}" '
+                        SERVER_HOST_TRIMMED="$(echo "${SERVER_HOST}" | xargs)"
+                        TARGET_USER="$(echo "${SERVER_USER:-$SSH_CRED_USER}" | xargs)"
+                        ssh -i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST_TRIMMED}" '
                             for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do
                                 if systemctl list-units --type=service --all | grep -q "${svc}"; then
                                     sudo -n systemctl reload "${svc}" && echo "Reloaded ${svc}" || true

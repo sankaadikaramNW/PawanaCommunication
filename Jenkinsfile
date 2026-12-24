@@ -22,8 +22,8 @@ pipeline {
         )
         string(
             name: 'SERVER_USER',
-            defaultValue: '',
-            description: 'Optional SSH username override (leave blank to use username from Jenkins credential)'
+            defaultValue: 'ubuntu',
+            description: 'SSH username on the target server'
         )
         string(
             name: 'SERVER_PORT',
@@ -55,7 +55,7 @@ pipeline {
     stages {
         stage('Structure & Syntax Check') {
             steps {
-                sh '''
+                sh '''#!/usr/bin/env bash
                     set -euo pipefail
 
                     for dir in app config database public storage; do
@@ -91,26 +91,26 @@ pipeline {
                         usernameVariable: 'SSH_CRED_USER'
                     )
                 ]) {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
 
-                        SERVER_HOST_TRIMMED="$(echo "${SERVER_HOST}" | xargs)"
+                        SERVER_HOST_TRIMMED="$(printf '%s' "${SERVER_HOST}" | xargs)"
                         if [ -z "${SERVER_HOST_TRIMMED}" ] || [ "${SERVER_HOST_TRIMMED}" = "your-server-ip-or-domain" ]; then
                             echo "ERROR: Set the SERVER_HOST build parameter to your server IP or hostname."
                             exit 1
                         fi
 
-                        TARGET_USER="$(echo "${SERVER_USER:-$SSH_CRED_USER}" | xargs)"
-                        if [ -z "${TARGET_USER}" ]; then
-                            echo "ERROR: SSH username is empty. Set SERVER_USER or configure it in credential '${SSH_CREDENTIALS_ID}'."
+                        TARGET_USER="$(printf '%s' "${SERVER_USER:-${SSH_CRED_USER:-}}" | xargs)"
+                        if [ -z "${TARGET_USER}" ] || [ "${TARGET_USER}" = "${SERVER_HOST_TRIMMED}" ]; then
+                            echo "ERROR: Invalid SSH username '${TARGET_USER}'. Set SERVER_USER (e.g. ubuntu) or fix credential '${SSH_CREDENTIALS_ID}'."
                             exit 1
                         fi
 
                         REMOTE="${TARGET_USER}@${SERVER_HOST_TRIMMED}"
-                        SSH_ARGS=(-i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes)
+                        SSH_OPTS="-i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
 
                         echo "Preparing remote directories on ${REMOTE}..."
-                        ssh "${SSH_ARGS[@]}" "${REMOTE}" "mkdir -p '${DEPLOY_PATH}' '${DEPLOY_PATH}/public/assets/uploads' '${DEPLOY_PATH}/storage/logs'"
+                        eval ssh ${SSH_OPTS} "${REMOTE}" "\"mkdir -p '${DEPLOY_PATH}' '${DEPLOY_PATH}/public/assets/uploads' '${DEPLOY_PATH}/storage/logs'\""
 
                         if command -v rsync >/dev/null 2>&1; then
                             echo "Syncing via rsync (preserving .env, uploads, and logs)..."
@@ -125,7 +125,7 @@ pipeline {
                                 --exclude='runcmd.txt' \
                                 --exclude='storage/logs/*.log' \
                                 --exclude='public/assets/uploads/*' \
-                                -e "ssh -i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes" \
+                                -e "ssh ${SSH_OPTS}" \
                                 ./ "${REMOTE}:${DEPLOY_PATH}/"
                         else
                             echo "rsync not found in Jenkins container; deploying via tar + ssh..."
@@ -141,9 +141,9 @@ pipeline {
                                 --exclude='runcmd.txt' \
                                 --exclude='storage/logs/*.log' \
                                 --exclude='public/assets/uploads/*' \
-                                . | ssh "${SSH_ARGS[@]}" "${REMOTE}" "rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'"
+                                . | eval ssh ${SSH_OPTS} "${REMOTE}" "\"rm -rf '${STAGE_DIR}' && mkdir -p '${STAGE_DIR}' && tar -xzf - -C '${STAGE_DIR}'\""
 
-                            ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
+                            eval ssh ${SSH_OPTS} "${REMOTE}" "bash -s" <<EOF
                                 set -euo pipefail
                                 if command -v rsync >/dev/null 2>&1; then
                                     rsync -a --delete --omit-dir-times \
@@ -160,7 +160,7 @@ EOF
                         fi
 
                         echo "Validating PHP syntax on remote server & setting permissions..."
-                        ssh "${SSH_ARGS[@]}" "${REMOTE}" bash -s <<EOF
+                        eval ssh ${SSH_OPTS} "${REMOTE}" "bash -s" <<EOF
                             set -euo pipefail
                             cd "${DEPLOY_PATH}"
 
@@ -194,11 +194,18 @@ EOF
                         usernameVariable: 'SSH_CRED_USER'
                     )
                 ]) {
-                    sh '''
+                    sh '''#!/usr/bin/env bash
                         set -euo pipefail
-                        SERVER_HOST_TRIMMED="$(echo "${SERVER_HOST}" | xargs)"
-                        TARGET_USER="$(echo "${SERVER_USER:-$SSH_CRED_USER}" | xargs)"
-                        ssh -i "${SSH_KEY_FILE}" -p "${SERVER_PORT}" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "${TARGET_USER}@${SERVER_HOST_TRIMMED}" '
+
+                        SERVER_HOST_TRIMMED="$(printf '%s' "${SERVER_HOST}" | xargs)"
+                        TARGET_USER="$(printf '%s' "${SERVER_USER:-${SSH_CRED_USER:-}}" | xargs)"
+                        if [ -z "${SERVER_HOST_TRIMMED}" ] || [ -z "${TARGET_USER}" ] || [ "${TARGET_USER}" = "${SERVER_HOST_TRIMMED}" ]; then
+                            echo "ERROR: Invalid SERVER_HOST or SSH username for Reload Services."
+                            exit 1
+                        fi
+
+                        SSH_OPTS="-i '${SSH_KEY_FILE}' -p '${SERVER_PORT}' -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes"
+                        eval ssh ${SSH_OPTS} "${TARGET_USER}@${SERVER_HOST_TRIMMED}" '
                             for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do
                                 if systemctl list-units --type=service --all | grep -q "${svc}"; then
                                     sudo -n systemctl reload "${svc}" && echo "Reloaded ${svc}" || true
@@ -216,7 +223,7 @@ EOF
                 expression { return params.HEALTH_CHECK_URL?.trim() }
             }
             steps {
-                sh '''
+                sh '''#!/usr/bin/env bash
                     set -euo pipefail
                     echo "Checking ${HEALTH_CHECK_URL}..."
                     BODY=$(curl -fsSL --max-time 15 "${HEALTH_CHECK_URL}")
